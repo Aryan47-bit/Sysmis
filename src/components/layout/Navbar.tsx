@@ -5,11 +5,12 @@ import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import {
   BookOpen,
+  BookText,
   Compass,
   Flame,
   GraduationCap,
+  HelpCircle,
   LayoutGrid,
-  MessageSquare,
   User,
 } from 'lucide-react';
 import { PROBLEMS } from '@/data/problems';
@@ -59,6 +60,12 @@ export function Navbar() {
 
   const navItems = [
     {
+      href: '/what-is-system-design',
+      label: 'What is System Design?',
+      icon: BookText,
+      active: pathname.startsWith('/what-is-system-design'),
+    },
+    {
       href: '/',
       label: 'Problems',
       icon: LayoutGrid,
@@ -66,7 +73,7 @@ export function Navbar() {
     },
     {
       href: '/learn',
-      label: 'Learn 101',
+      label: 'Learn',
       icon: GraduationCap,
       active: pathname.startsWith('/learn'),
     },
@@ -78,8 +85,8 @@ export function Navbar() {
     },
     {
       href: '/discussions',
-      label: 'Discussions',
-      icon: MessageSquare,
+      label: 'Common Q&A',
+      icon: HelpCircle,
       active: pathname.startsWith('/discussions'),
     },
     {
@@ -94,7 +101,7 @@ export function Navbar() {
     <header className="sticky top-0 z-40 h-14 w-full border-b border-slate-800/80 bg-[#0D1017]/95 backdrop-blur-md">
       <div className="mx-auto flex h-14 w-full max-w-[1680px] items-center justify-between gap-3 px-4 lg:px-6">
         {/* Left: Brand */}
-        <div className="flex items-center gap-6 min-w-0">
+        <div className="flex items-center gap-4 min-w-0">
           <Link href="/" className="group flex shrink-0 items-center gap-2.5">
             <div className="flex h-8 w-8 items-center justify-center rounded-xl border border-indigo-400/30 bg-gradient-to-br from-indigo-500/25 via-indigo-500/10 to-slate-900 transition group-hover:border-indigo-400/60">
               <svg
@@ -127,7 +134,7 @@ export function Navbar() {
                   key={item.href}
                   href={item.href}
                   className={cn(
-                    'relative flex h-full items-center gap-1.5 px-3 text-[13px] font-medium transition-colors whitespace-nowrap',
+                    'relative flex h-full items-center gap-1.5 px-2.5 text-[12.5px] font-medium transition-colors whitespace-nowrap',
                     item.active
                       ? 'text-white'
                       : 'text-slate-400 hover:text-slate-100'

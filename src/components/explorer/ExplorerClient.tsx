@@ -48,18 +48,24 @@ export function ExplorerClient() {
 
             <div className="mt-5 flex flex-wrap items-center gap-3">
               <Link
-                href="/learn"
+                href="/what-is-system-design"
                 className="inline-flex items-center gap-2 rounded-xl bg-emerald-500 px-4 py-2.5 text-sm font-semibold text-slate-950 shadow-sm transition hover:bg-emerald-400"
               >
                 <GraduationCap className="h-4 w-4" />
-                <span>Start 5-Min Basics (101)</span>
+                <span>What is System Design?</span>
                 <ArrowRight className="h-4 w-4" />
               </Link>
               <Link
-                href="/problems/url-shortener"
+                href="/learn"
                 className="inline-flex items-center gap-2 rounded-xl border border-slate-700 bg-slate-800/70 px-4 py-2.5 text-sm font-medium text-slate-100 transition hover:border-indigo-400/50 hover:bg-slate-800"
               >
                 <Sparkles className="h-4 w-4 text-indigo-400" />
+                <span>Learn Step-by-Step</span>
+              </Link>
+              <Link
+                href="/problems/url-shortener"
+                className="inline-flex items-center gap-1.5 px-2 py-2 text-sm font-medium text-slate-300 transition hover:text-indigo-300"
+              >
                 <span>Try #1 URL Shortener</span>
               </Link>
               <Link
@@ -67,7 +73,7 @@ export function ExplorerClient() {
                 className="inline-flex items-center gap-1.5 px-2 py-2 text-sm font-medium text-slate-400 transition hover:text-indigo-300"
               >
                 <MessageSquare className="h-4 w-4" />
-                <span>Ask the Forum</span>
+                <span>Common Q&A</span>
               </Link>
             </div>
           </div>

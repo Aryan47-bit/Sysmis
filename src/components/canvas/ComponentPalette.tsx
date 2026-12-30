@@ -22,12 +22,14 @@ import { cn } from '@/lib/utils';
 
 interface ComponentPaletteProps {
   onQuickAdd: (type: ComponentType) => void;
+  recommendedTypes?: ComponentType[];
 }
 
-export function ComponentPalette({ onQuickAdd }: ComponentPaletteProps) {
+export function ComponentPalette({ onQuickAdd, recommendedTypes }: ComponentPaletteProps) {
   const [collapsed, setCollapsed] = useState(false);
   const [filter, setFilter] = useState('');
   const [helpType, setHelpType] = useState<ComponentType | null>(null);
+  const [showAllBlocks, setShowAllBlocks] = useState(!recommendedTypes || recommendedTypes.length === 0);
 
   const handleDragStart = (event: React.DragEvent, item: ComponentCatalogItem) => {
     event.dataTransfer.setData('application/sysmis-component', item.type);
@@ -119,7 +121,95 @@ export function ComponentPalette({ onQuickAdd }: ComponentPaletteProps) {
 
       {/* Categorized Draggable List */}
       <div className="flex-1 space-y-3 overflow-y-auto px-2 py-2">
-        {COMPONENT_CATEGORIES.map((category) => {
+        {!showAllBlocks && recommendedTypes && recommendedTypes.length > 0 && !q ? (
+          <div>
+            <div className="mb-1.5 px-1 font-mono text-[9.5px] font-semibold uppercase tracking-wider text-emerald-400">
+              Needed For This Problem ({recommendedTypes.length})
+            </div>
+            <div className="space-y-1">
+              {COMPONENT_CATALOG.filter((item) => recommendedTypes.includes(item.type)).map((item) => {
+                const isHelpOpen = helpType === item.type;
+                return (
+                  <div
+                    key={item.type}
+                    draggable
+                    onDragStart={(e) => handleDragStart(e, item)}
+                    onClick={() => onQuickAdd(item.type)}
+                    title={`${item.description} — Drag onto canvas or click to add`}
+                    className={cn(
+                      'group flex cursor-grab items-center gap-2 rounded-lg border px-2 py-2 transition-all active:cursor-grabbing',
+                      isHelpOpen
+                        ? 'border-indigo-400/50 bg-indigo-500/15'
+                        : 'border-slate-800/80 bg-[#151923]/90 hover:border-indigo-400/45 hover:bg-[#1B202C]'
+                    )}
+                  >
+                    <div
+                      className={cn(
+                        'flex h-6 w-6 shrink-0 items-center justify-center rounded-md border',
+                        item.borderClass,
+                        item.bgClass,
+                        item.textClass
+                      )}
+                    >
+                      <ComponentIcon type={item.type} className="h-3.5 w-3.5" />
+                    </div>
+                    <div className="min-w-0 flex-1">
+                      <div className="truncate text-[11.5px] font-medium text-slate-100 group-hover:text-white">
+                        {item.shortLabel}
+                      </div>
+                      <div className="truncate font-mono text-[9px] text-slate-400">
+                        {item.defaultSublabel}
+                      </div>
+                    </div>
+                    <button
+                      type="button"
+                      draggable={false}
+                      onMouseDown={(e) => e.stopPropagation()}
+                      onPointerDown={(e) => e.stopPropagation()}
+                      onDragStart={(e) => {
+                        e.preventDefault();
+                        e.stopPropagation();
+                      }}
+                      onClick={(e) => {
+                        e.preventDefault();
+                        e.stopPropagation();
+                        setHelpType((prev) => (prev === item.type ? null : item.type));
+                      }}
+                      className={cn(
+                        'flex h-6 w-6 shrink-0 items-center justify-center rounded-md transition',
+                        isHelpOpen
+                          ? 'bg-indigo-500/25 text-indigo-200 ring-1 ring-indigo-400/40'
+                          : 'text-slate-500 hover:bg-slate-800 hover:text-indigo-300'
+                      )}
+                      title={`Explain ${item.label} in plain English`}
+                      aria-label={`Explain ${item.label}`}
+                    >
+                      <HelpCircle className="h-3.5 w-3.5" />
+                    </button>
+                  </div>
+                );
+              })}
+            </div>
+            <button
+              type="button"
+              onClick={() => setShowAllBlocks(true)}
+              className="mt-3 w-full rounded-lg border border-slate-800 bg-[#0D1017] py-1.5 text-[11px] font-medium text-slate-400 transition hover:border-slate-700 hover:text-slate-200"
+            >
+              Show all {COMPONENT_CATALOG.length} blocks
+            </button>
+          </div>
+        ) : (
+          <>
+            {recommendedTypes && recommendedTypes.length > 0 && !q && (
+              <button
+                type="button"
+                onClick={() => setShowAllBlocks(false)}
+                className="w-full rounded-lg border border-emerald-500/25 bg-emerald-500/8 py-1.5 text-[10.5px] font-medium text-emerald-300 transition hover:bg-emerald-500/15"
+              >
+                Focus on {recommendedTypes.length} needed blocks
+              </button>
+            )}
+            {COMPONENT_CATEGORIES.map((category) => {
           const items = COMPONENT_CATALOG.filter((item) => {
             if (item.category !== category.id) return false;
             if (!q) return true;
@@ -172,24 +262,32 @@ export function ComponentPalette({ onQuickAdd }: ComponentPaletteProps) {
                         </div>
                       </div>
                       <div className="flex shrink-0 items-center gap-0.5">
+                        <Plus className="h-3 w-3 text-indigo-400 opacity-0 transition-opacity group-hover:opacity-100" />
                         <button
                           type="button"
+                          draggable={false}
+                          onMouseDown={(e) => e.stopPropagation()}
+                          onPointerDown={(e) => e.stopPropagation()}
+                          onDragStart={(e) => {
+                            e.preventDefault();
+                            e.stopPropagation();
+                          }}
                           onClick={(e) => {
+                            e.preventDefault();
                             e.stopPropagation();
                             setHelpType((prev) => (prev === item.type ? null : item.type));
                           }}
                           className={cn(
-                            'rounded p-0.5 transition',
+                            'flex h-6 w-6 shrink-0 items-center justify-center rounded-md transition',
                             isHelpOpen
-                              ? 'text-indigo-300'
-                              : 'text-slate-600 hover:bg-slate-800 hover:text-indigo-300'
+                              ? 'bg-indigo-500/25 text-indigo-200 ring-1 ring-indigo-400/40'
+                              : 'text-slate-500 hover:bg-slate-800 hover:text-indigo-300'
                           )}
                           title={`Explain ${item.label} in plain English`}
                           aria-label={`Explain ${item.label}`}
                         >
-                          <HelpCircle className="h-3 w-3" />
+                          <HelpCircle className="h-3.5 w-3.5" />
                         </button>
-                        <Plus className="hidden h-3 w-3 text-indigo-400 group-hover:block" />
                       </div>
                     </div>
                   );
@@ -198,6 +296,8 @@ export function ComponentPalette({ onQuickAdd }: ComponentPaletteProps) {
             </div>
           );
         })}
+          </>
+        )}
       </div>
 
       <div className="border-t border-slate-800/80 bg-[#0D1017] px-2.5 py-2 text-center text-[10px] text-slate-500">

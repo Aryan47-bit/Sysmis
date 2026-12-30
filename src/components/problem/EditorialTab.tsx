@@ -37,7 +37,7 @@ export function EditorialTab({ problem }: EditorialTabProps) {
 
           <div className="rounded-2xl bg-[#141822] p-4">
             <h3 className="mb-2.5 text-xs font-semibold uppercase tracking-wider text-slate-400">
-              3 Easy Steps to Build It on the Canvas
+              {guide.firstSteps.length} Easy {guide.firstSteps.length === 1 ? 'Step' : 'Steps'} to Build It on the Canvas
             </h3>
             <ol className="space-y-2">
               {guide.firstSteps.map((step, i) => (

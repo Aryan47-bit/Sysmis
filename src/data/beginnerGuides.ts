@@ -232,7 +232,9 @@ export function getBeginnerGuide(problem: SystemDesignProblem): BeginnerProblemG
 export function humanizeMetricsBadge(raw: string, isBottleneckMode: boolean, hasBottleneck: boolean): string {
   if (!raw) return '';
   let text = raw
+    .replace(/(\b[A-Za-z]+)\s+p99:\s*/gi, (_, word: string) => `Slowest ${word.toLowerCase()} wait: `)
     .replace(/p99:\s*/gi, 'Slowest wait: ')
+    .replace(/\bp99\b/gi, 'wait')
     .replace(/\bQPS:\s*/gi, 'Traffic: ')
     .replace(/\bRPS\b/gi, 'clicks/sec')
     .replace(/CPU:\s*99%|CPU:\s*100%/gi, 'Server maxed out!')

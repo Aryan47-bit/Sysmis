@@ -33,6 +33,7 @@ import { SubmissionsTab } from '@/components/problem/SubmissionsTab';
 import { SystemCanvas } from '@/components/canvas/SystemCanvas';
 import { DesignScratchpad } from '@/components/canvas/DesignScratchpad';
 import { EvaluationDrawer } from '@/components/grading/EvaluationDrawer';
+import { BeginnerProblemFlow } from '@/components/problem/BeginnerProblemFlow';
 
 const EMPTY_SUBMISSIONS: SubmissionRecord[] = [];
 const EMPTY_SCRATCHPAD = {
@@ -67,6 +68,7 @@ export function ResizableWorkspace({ problem }: ResizableWorkspaceProps) {
   const [scratchpadCollapsed, setScratchpadCollapsed] = useState(false);
 
   const hasHydrated = useWorkspaceStore((s) => s.hasHydrated);
+  const experienceMode = useWorkspaceStore((s) => s.experienceMode);
   const workspace = useWorkspaceStore((s) => s.workspaces[problem.slug]);
   const problemSubmissions =
     useWorkspaceStore((s) => s.submissions[problem.slug]) ?? EMPTY_SUBMISSIONS;
@@ -162,6 +164,43 @@ export function ResizableWorkspace({ problem }: ResizableWorkspaceProps) {
   ];
 
   const displayResult = activeResult ?? latestResult;
+  const isBeginner = (hasHydrated ? experienceMode : 'beginner') === 'beginner';
+
+  if (isBeginner) {
+    return (
+      <>
+        <BeginnerProblemFlow
+          problem={problem}
+          initialStep={initialTabParam === 'visual' ? 'walkthrough' : 'learn'}
+          nodes={nodes}
+          edges={edges}
+          scratchpad={scratchpad}
+          latestResult={displayResult}
+          submissions={hasHydrated ? problemSubmissions : EMPTY_SUBMISSIONS}
+          isEvaluating={isEvaluating}
+          onNodesChangeAll={(next) => setNodes(problem.slug, next)}
+          onEdgesChangeAll={(next) => setEdges(problem.slug, next)}
+          onAddNode={(node) => addNode(problem.slug, node)}
+          onUpdateNodeData={(id, patch) => updateNodeData(problem.slug, id, patch)}
+          onRemoveNode={(id) => removeNode(problem.slug, id)}
+          onUpdateEdgeLabel={(id, label) => updateEdgeLabel(problem.slug, id, label)}
+          onRemoveEdge={(id) => removeEdge(problem.slug, id)}
+          onScratchpadField={(field, val) => setScratchpadField(problem.slug, field, val)}
+          onResetCanvas={() => resetCanvas(problem.slug)}
+          onLoadStarter={() => loadStarterTemplate(problem.slug, problem.starterTemplate)}
+          onAutoLayout={() => autoLayout(problem.slug)}
+          onSubmit={handleEvaluate}
+          onRestoreCanvas={(subId) => restoreSubmission(problem.slug, subId)}
+          onInspectSubmission={handleInspectSubmission}
+        />
+        <EvaluationDrawer
+          open={drawerOpen}
+          result={activeResult}
+          onClose={() => setDrawerOpen(false)}
+        />
+      </>
+    );
+  }
 
   return (
     <div className="flex h-[calc(100vh-56px)] w-full flex-col overflow-hidden bg-[#09090B]">

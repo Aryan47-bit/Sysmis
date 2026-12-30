@@ -54,6 +54,7 @@ interface SystemCanvasInnerProps {
   nodes: SystemFlowNode[];
   edges: SystemFlowEdge[];
   latestResult: GradingResult | null;
+  recommendedTypes?: ComponentType[];
   isEvaluating: boolean;
   onNodesChangeAll: (nodes: SystemFlowNode[]) => void;
   onEdgesChangeAll: (edges: SystemFlowEdge[]) => void;
@@ -73,6 +74,7 @@ function SystemCanvasInner({
   nodes,
   edges,
   latestResult,
+  recommendedTypes,
   isEvaluating,
   onNodesChangeAll,
   onEdgesChangeAll,
@@ -162,7 +164,6 @@ function SystemCanvasInner({
 
       if (c.type === 'has_component') {
         ok = targets.some((t) => presentTypes.has(t));
-        if (!ok && targets.length > 0 && !suggestedAdd) suggestedAdd = targets[0];
       } else if (c.type === 'edge_exists') {
         const hasSrc =
           (!c.sourceComponent && !c.sourceComponents) ||
@@ -173,7 +174,6 @@ function SystemCanvasInner({
         // Simple live edge/presence indicator
         const resultMatch = latestResult?.passedCriteria.some((p) => p.ruleId === r.id);
         ok = Boolean(resultMatch) || (hasSrc && hasTgt && edges.length >= nodes.length - 1);
-        if (!hasTgt && targets.length > 0 && !nextRule) suggestedAdd = targets[0];
       } else if (c.type === 'node_metadata_keyword') {
         ok = (c.keywords ?? []).some((kw) => corpus.includes(kw.toLowerCase()));
       } else if (c.type === 'scratchpad_keyword') {
@@ -184,7 +184,12 @@ function SystemCanvasInner({
         completed++;
       } else if (!nextRule) {
         nextRule = r;
-        if (!suggestedAdd && targets.length > 0 && !targets.some((t) => presentTypes.has(t))) {
+        // Only suggest adding a component required directly by THIS nextRule
+        if (
+          (c.type === 'has_component' || c.type === 'edge_exists') &&
+          targets.length > 0 &&
+          !targets.some((t) => presentTypes.has(t))
+        ) {
           suggestedAdd = targets[0];
         }
       }
@@ -484,7 +489,10 @@ function SystemCanvasInner({
 
       {/* Docked Palette + React Flow Canvas Row */}
       <div className="flex flex-1 min-h-0 overflow-hidden">
-        <ComponentPalette onQuickAdd={handleQuickAdd} />
+        <ComponentPalette
+          onQuickAdd={handleQuickAdd}
+          recommendedTypes={recommendedTypes}
+        />
 
         <div
           ref={wrapperRef}
