@@ -44,6 +44,7 @@ export default function ProfilePage() {
   const { data: session, status: authStatus } = useSession();
   const [syncMsg, setSyncMsg] = useState<string | null>(null);
   const [syncing, setSyncing] = useState(false);
+  const [authNotice, setAuthNotice] = useState<string | null>(null);
 
   const [editing, setEditing] = useState(false);
   const [nameDraft, setNameDraft] = useState(profile.displayName);
@@ -131,6 +132,23 @@ export default function ProfilePage() {
     }
   };
 
+  const handleGoogleSignIn = async () => {
+    setAuthNotice(null);
+    try {
+      const res = await fetch('/api/auth/providers');
+      const providers = res.ok ? await res.json() : {};
+      if (!providers?.google) {
+        setAuthNotice(
+          'Google OAuth is not configured yet. Add AUTH_GOOGLE_ID, AUTH_GOOGLE_SECRET, and AUTH_SECRET in .env.local or Vercel Environment Variables.'
+        );
+        return;
+      }
+      await signIn('google');
+    } catch {
+      setAuthNotice('Unable to reach auth service.');
+    }
+  };
+
   return (
     <div className="mx-auto max-w-6xl space-y-6 px-4 pb-16 pt-8 lg:px-6">
       {/* Account & Cloud Sync Bar */}
@@ -171,7 +189,7 @@ export default function ProfilePage() {
           ) : (
             <button
               type="button"
-              onClick={() => signIn('google')}
+              onClick={handleGoogleSignIn}
               className="inline-flex items-center gap-1.5 rounded-lg bg-white px-3.5 py-1.5 text-xs font-semibold text-slate-900 transition hover:bg-slate-200"
             >
               <LogIn className="h-3.5 w-3.5" />
@@ -180,6 +198,11 @@ export default function ProfilePage() {
           )}
         </div>
       </section>
+      {authNotice && (
+        <div className="rounded-xl border border-amber-500/30 bg-amber-950/30 px-4 py-2.5 text-xs text-amber-200">
+          {authNotice}
+        </div>
+      )}
 
       {/* Profile Identity Card */}
       <section className="rounded-2xl border border-slate-800/90 bg-[#12151D] p-6">
@@ -428,7 +451,24 @@ export default function ProfilePage() {
                 const bucket = stats.byDifficulty[key];
                 const pct =
                   bucket.total > 0 ? Math.round((bucket.solved / bucket.total) * 100) : 0;
-                return (
+                const handleGoogleSignIn = async () => {
+    setAuthNotice(null);
+    try {
+      const res = await fetch('/api/auth/providers');
+      const providers = res.ok ? await res.json() : {};
+      if (!providers?.google) {
+        setAuthNotice(
+          'Google OAuth is not configured yet. Add AUTH_GOOGLE_ID, AUTH_GOOGLE_SECRET, and AUTH_SECRET in .env.local or Vercel Environment Variables.'
+        );
+        return;
+      }
+      await signIn('google');
+    } catch {
+      setAuthNotice('Unable to reach auth service.');
+    }
+  };
+
+  return (
                   <div key={key}>
                     <div className="mb-1 flex items-center justify-between text-xs">
                       <span className={cn('font-semibold', text)}>{key}</span>
@@ -496,7 +536,24 @@ export default function ProfilePage() {
                   ).length
                 : 0;
               const pct = total > 0 ? Math.round((solved / total) * 100) : 0;
-              return (
+              const handleGoogleSignIn = async () => {
+    setAuthNotice(null);
+    try {
+      const res = await fetch('/api/auth/providers');
+      const providers = res.ok ? await res.json() : {};
+      if (!providers?.google) {
+        setAuthNotice(
+          'Google OAuth is not configured yet. Add AUTH_GOOGLE_ID, AUTH_GOOGLE_SECRET, and AUTH_SECRET in .env.local or Vercel Environment Variables.'
+        );
+        return;
+      }
+      await signIn('google');
+    } catch {
+      setAuthNotice('Unable to reach auth service.');
+    }
+  };
+
+  return (
                 <Link
                   key={track.id}
                   href={`/tracks#${track.id}`}
@@ -551,7 +608,24 @@ export default function ProfilePage() {
               const prob = PROBLEMS_BY_SLUG[sub.problemSlug];
               if (!prob) return null;
               const isHybrid = sub.result.mode === 'hybrid';
-              return (
+              const handleGoogleSignIn = async () => {
+    setAuthNotice(null);
+    try {
+      const res = await fetch('/api/auth/providers');
+      const providers = res.ok ? await res.json() : {};
+      if (!providers?.google) {
+        setAuthNotice(
+          'Google OAuth is not configured yet. Add AUTH_GOOGLE_ID, AUTH_GOOGLE_SECRET, and AUTH_SECRET in .env.local or Vercel Environment Variables.'
+        );
+        return;
+      }
+      await signIn('google');
+    } catch {
+      setAuthNotice('Unable to reach auth service.');
+    }
+  };
+
+  return (
                 <Link
                   key={sub.id}
                   href={`/problems/${prob.slug}`}

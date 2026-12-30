@@ -40,7 +40,7 @@ export function Navbar() {
   const navItems = [
     {
       href: '/',
-      label: 'Start',
+      label: 'Problems',
       icon: LayoutGrid,
       active: pathname === '/' || pathname.startsWith('/problems'),
     },
