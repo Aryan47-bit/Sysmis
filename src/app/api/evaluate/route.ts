@@ -134,15 +134,7 @@ export async function POST(request: Request) {
     scratchpad
   );
 
-  const finalResult = await enhanceWithLlmIfConfigured(
-    problem,
-    safeNodes,
-    safeEdges,
-    scratchpad,
-    deterministicResult
-  );
-
-  return NextResponse.json(finalResult, {
+  return NextResponse.json(deterministicResult, {
     status: 200,
     headers: { 'X-RateLimit-Remaining': String(rate.remaining) },
   });

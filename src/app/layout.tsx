@@ -2,6 +2,7 @@ import type { Metadata } from 'next';
 import { Inter, JetBrains_Mono } from 'next/font/google';
 import '@xyflow/react/dist/style.css';
 import './globals.css';
+import { Analytics } from '@vercel/analytics/next';
 import { Navbar } from '@/components/layout/Navbar';
 
 const inter = Inter({
@@ -52,6 +53,7 @@ export default function RootLayout({
       <body className="min-h-screen bg-[#0B0D12] font-sans text-slate-100 antialiased selection:bg-indigo-500/30 selection:text-indigo-200">
         <Navbar />
         <main>{children}</main>
+        <Analytics />
       </body>
     </html>
   );

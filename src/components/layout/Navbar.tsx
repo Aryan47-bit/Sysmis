@@ -24,26 +24,7 @@ export function Navbar() {
   const dailyGoal = useWorkspaceStore((s) => s.dailyGoal);
   const experienceMode = useWorkspaceStore((s) => s.experienceMode);
   const setExperienceMode = useWorkspaceStore((s) => s.setExperienceMode);
-  const engineStatus = useWorkspaceStore((s) => s.engineStatus);
-  const setEngineStatus = useWorkspaceStore((s) => s.setEngineStatus);
   const hasHydrated = useWorkspaceStore((s) => s.hasHydrated);
-
-  useEffect(() => {
-    let active = true;
-    fetch('/api/status', { cache: 'no-store' })
-      .then((res) => (res.ok ? res.json() : null))
-      .then((data: EngineStatus | null) => {
-        if (active && data && (data.mode === 'deterministic' || data.mode === 'hybrid')) {
-          setEngineStatus(data);
-        }
-      })
-      .catch(() => {
-        // Stay on deterministic default seamlessly
-      });
-    return () => {
-      active = false;
-    };
-  }, [setEngineStatus]);
 
   const progress = useMemo(
     () =>
@@ -54,7 +35,6 @@ export function Navbar() {
     [hasHydrated, submissions, dailyGoal]
   );
 
-  const isHybrid = engineStatus.mode === 'hybrid';
   const mode = hasHydrated ? experienceMode : 'beginner';
 
   const navItems = [
@@ -202,27 +182,6 @@ export function Navbar() {
             <span className="font-mono">{progress.currentStreak}d</span>
           </Link>
 
-          <div
-            className={cn(
-              'hidden items-center gap-1.5 rounded-full border px-2.5 py-1 text-[11px] font-medium lg:flex',
-              isHybrid
-                ? 'border-indigo-500/30 bg-indigo-500/10 text-indigo-200'
-                : 'border-emerald-500/25 bg-emerald-500/10 text-emerald-300'
-            )}
-            title={
-              isHybrid
-                ? 'Hybrid AI + Deterministic Rules Active'
-                : 'Zero-config local Deterministic Engine active (no API key needed)'
-            }
-          >
-            <span
-              className={cn(
-                'h-1.5 w-1.5 rounded-full',
-                isHybrid ? 'bg-indigo-400' : 'bg-emerald-400'
-              )}
-            />
-            <span>{isHybrid ? 'Hybrid AI + Rules' : 'Deterministic Engine'}</span>
-          </div>
         </div>
       </div>
     </header>
