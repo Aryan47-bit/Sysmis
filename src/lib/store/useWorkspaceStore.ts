@@ -199,6 +199,7 @@ interface WorkspaceStoreState {
   dailyGoal: number;
   experienceMode: ExperienceMode;
   completedLessons: string[];
+  completedStarterLevels: string[];
   profile: UserProfile;
   personalNotes: PersonalNote[];
   engineStatus: EngineStatus;
@@ -209,6 +210,7 @@ interface WorkspaceStoreState {
   setDailyGoal: (goal: number) => void;
   setExperienceMode: (mode: ExperienceMode) => void;
   markLessonComplete: (lessonId: string) => void;
+  markStarterLevelComplete: (levelId: string) => void;
   updateProfile: (patch: Partial<UserProfile>) => void;
   addPersonalNote: (input: { question: string; answer: string; problemSlug?: string }) => void;
   deletePersonalNote: (noteId: string) => void;
@@ -246,6 +248,7 @@ export const useWorkspaceStore = create<WorkspaceStoreState>()(
       dailyGoal: 1,
       experienceMode: 'beginner',
       completedLessons: [],
+      completedStarterLevels: [],
       profile: DEFAULT_PROFILE,
       personalNotes: [],
       engineStatus: DEFAULT_ENGINE_STATUS,
@@ -261,6 +264,12 @@ export const useWorkspaceStore = create<WorkspaceStoreState>()(
           completedLessons: state.completedLessons.includes(lessonId)
             ? state.completedLessons
             : [...state.completedLessons, lessonId],
+        })),
+      markStarterLevelComplete: (levelId) =>
+        set((state) => ({
+          completedStarterLevels: state.completedStarterLevels.includes(levelId)
+            ? state.completedStarterLevels
+            : [...state.completedStarterLevels, levelId],
         })),
       updateProfile: (patch) =>
         set((state) => ({
@@ -569,6 +578,7 @@ export const useWorkspaceStore = create<WorkspaceStoreState>()(
         dailyGoal: state.dailyGoal,
         experienceMode: state.experienceMode,
         completedLessons: state.completedLessons,
+        completedStarterLevels: state.completedStarterLevels,
         profile: state.profile,
         personalNotes: state.personalNotes,
       }),

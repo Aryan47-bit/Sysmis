@@ -6,7 +6,6 @@ import { usePathname } from 'next/navigation';
 import {
   BookOpen,
   BookText,
-  Compass,
   Flame,
   GraduationCap,
   HelpCircle,
@@ -60,16 +59,16 @@ export function Navbar() {
 
   const navItems = [
     {
-      href: '/what-is-system-design',
-      label: 'What is System Design?',
-      icon: BookText,
-      active: pathname.startsWith('/what-is-system-design'),
-    },
-    {
       href: '/',
-      label: 'Problems',
+      label: 'Start',
       icon: LayoutGrid,
       active: pathname === '/' || pathname.startsWith('/problems'),
+    },
+    {
+      href: '/what-is-system-design',
+      label: 'Story',
+      icon: BookText,
+      active: pathname.startsWith('/what-is-system-design'),
     },
     {
       href: '/learn',
@@ -78,14 +77,8 @@ export function Navbar() {
       active: pathname.startsWith('/learn'),
     },
     {
-      href: '/tracks',
-      label: 'Tracks',
-      icon: Compass,
-      active: pathname.startsWith('/tracks'),
-    },
-    {
       href: '/discussions',
-      label: 'Common Q&A',
+      label: 'Q&A',
       icon: HelpCircle,
       active: pathname.startsWith('/discussions'),
     },
