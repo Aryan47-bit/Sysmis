@@ -98,6 +98,7 @@ function SystemCanvasInner({
   const [selectedEdgeId, setSelectedEdgeId] = useState<string | null>(null);
   const [edgeDraftLabel, setEdgeDraftLabel] = useState('');
   const [guidedOpen, setGuidedOpen] = useState(true);
+  const [mobileTipDismissed, setMobileTipDismissed] = useState(false);
 
   const inspectedNode = useMemo(
     () => nodes.find((n) => n.id === inspectNodeId) ?? null,
@@ -500,6 +501,20 @@ function SystemCanvasInner({
           onDragOver={onDragOver}
           onDrop={onDrop}
         >
+          {!mobileTipDismissed && (
+            <div className="absolute left-2 right-2 top-2 z-20 flex items-center justify-between gap-2 rounded-lg border border-amber-500/30 bg-amber-950/85 px-3 py-1.5 text-[11px] text-amber-100 backdrop-blur-sm sm:hidden">
+              <span>Tip: Dragging and wiring nodes works best on desktop or tablet.</span>
+              <button
+                type="button"
+                onClick={() => setMobileTipDismissed(true)}
+                className="shrink-0 rounded p-0.5 text-amber-200/80 hover:text-white"
+                aria-label="Dismiss mobile tip"
+              >
+                <X className="h-3.5 w-3.5" />
+              </button>
+            </div>
+          )}
+
           {nodes.length === 0 && (
             <div className="pointer-events-none absolute inset-0 z-10 flex items-center justify-center">
               <div className="rounded-2xl border border-dashed border-slate-700 bg-[#12151D]/90 px-6 py-5 text-center backdrop-blur-sm">

@@ -276,7 +276,7 @@ export function InteractiveStarter({ onBrowseAll }: InteractiveStarterProps) {
         </p>
 
         {/* Live Animated Visual Stage */}
-        <div className="relative mt-5 h-[265px] w-full overflow-hidden rounded-2xl border border-slate-800 bg-[#0B0D12]">
+        <div className="relative mt-5 h-[225px] w-full overflow-hidden rounded-2xl border border-slate-800 bg-[#0B0D12]">
           <ReactFlowProvider>
             <ReactFlow
               nodes={nodes}

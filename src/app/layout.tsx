@@ -16,10 +16,30 @@ const jetbrainsMono = JetBrains_Mono({
   display: 'swap',
 });
 
+const siteUrl = (process.env.NEXT_PUBLIC_SITE_URL || 'http://localhost:3000').replace(/\/$/, '');
+
 export const metadata: Metadata = {
-  title: 'Sysmis — Interactive System Design Practice',
+  metadataBase: new URL(siteUrl),
+  title: {
+    default: 'Sysmis — Interactive System Design Practice',
+    template: '%s | Sysmis',
+  },
   description:
     'Master system design interviews with interactive architecture diagrams, animated bottleneck walkthroughs, and instant deterministic verification.',
+  openGraph: {
+    type: 'website',
+    siteName: 'Sysmis',
+    title: 'Sysmis — Interactive System Design Practice',
+    description:
+      'Learn system design visually with 6 starter puzzles, 60 interview problems, and instant deterministic architecture feedback.',
+    url: siteUrl,
+  },
+  twitter: {
+    card: 'summary_large_image',
+    title: 'Sysmis — Interactive System Design Practice',
+    description:
+      'Learn system design visually with 6 starter puzzles, 60 interview problems, and instant deterministic architecture feedback.',
+  },
 };
 
 export default function RootLayout({
