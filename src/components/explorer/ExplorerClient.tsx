@@ -15,11 +15,14 @@ export function ExplorerClient() {
   const submissions = useWorkspaceStore((s) => s.submissions);
   const dailyGoal = useWorkspaceStore((s) => s.dailyGoal);
   const experienceMode = useWorkspaceStore((s) => s.experienceMode);
+  const skipStarterOnStartup = useWorkspaceStore((s) => s.skipStarterOnStartup);
+  const setSkipStarterOnStartup = useWorkspaceStore((s) => s.setSkipStarterOnStartup);
   const hasHydrated = useWorkspaceStore((s) => s.hasHydrated);
 
   const [showFullExplorer, setShowFullExplorer] = useState(false);
 
   const isBeginner = (hasHydrated ? experienceMode : 'beginner') === 'beginner';
+  const shouldSkipStarter = hasHydrated && skipStarterOnStartup;
 
   const stats = useMemo(
     () =>
@@ -31,7 +34,7 @@ export function ExplorerClient() {
   );
 
   // Calm, uncluttered default for beginners: show ONLY the playable 6-level starter!
-  if (isBeginner && !showFullExplorer) {
+  if (isBeginner && !showFullExplorer && !shouldSkipStarter) {
     return (
       <div className="mx-auto max-w-5xl px-4 pb-16 pt-8 lg:px-6">
         <InteractiveStarter onBrowseAll={() => setShowFullExplorer(true)} />
@@ -58,7 +61,10 @@ export function ExplorerClient() {
           {isBeginner && (
             <button
               type="button"
-              onClick={() => setShowFullExplorer(false)}
+              onClick={() => {
+                setSkipStarterOnStartup(false);
+                setShowFullExplorer(false);
+              }}
               className="inline-flex items-center gap-1.5 rounded-xl border border-emerald-500/35 bg-emerald-500/12 px-3.5 py-2 text-xs font-semibold text-emerald-300 transition hover:bg-emerald-500/20"
             >
               <ArrowLeft className="h-3.5 w-3.5" />

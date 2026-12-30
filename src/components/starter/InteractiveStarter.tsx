@@ -69,6 +69,7 @@ interface InteractiveStarterProps {
 export function InteractiveStarter({ onBrowseAll }: InteractiveStarterProps) {
   const completedStarterLevels = useWorkspaceStore((s) => s.completedStarterLevels);
   const markStarterLevelComplete = useWorkspaceStore((s) => s.markStarterLevelComplete);
+  const setSkipStarterOnStartup = useWorkspaceStore((s) => s.setSkipStarterOnStartup);
   const hasHydrated = useWorkspaceStore((s) => s.hasHydrated);
 
   const [levelIdx, setLevelIdx] = useState(0);
@@ -257,10 +258,22 @@ export function InteractiveStarter({ onBrowseAll }: InteractiveStarterProps) {
           })}
         </div>
 
-        <span className="text-xs font-medium text-slate-400">
-          Level {level.number} of {STARTER_LEVELS.length} ·{' '}
-          <span className="text-emerald-400">{doneCount} unlocked</span>
-        </span>
+        <div className="flex items-center gap-3">
+          <span className="text-xs font-medium text-slate-400">
+            Level {level.number} of {STARTER_LEVELS.length} ·{' '}
+            <span className="text-emerald-400">{doneCount} unlocked</span>
+          </span>
+          <button
+            type="button"
+            onClick={() => {
+              setSkipStarterOnStartup(true);
+              onBrowseAll();
+            }}
+            className="rounded-lg border border-slate-800 bg-[#161A25] px-2.5 py-1 text-[11px] font-medium text-slate-400 transition hover:border-slate-700 hover:text-slate-200"
+          >
+            Don&apos;t show this screen again
+          </button>
+        </div>
       </div>
 
       {/* Single Calm Play Card */}

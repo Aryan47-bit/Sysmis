@@ -3,6 +3,7 @@ import { Inter, JetBrains_Mono } from 'next/font/google';
 import '@xyflow/react/dist/style.css';
 import './globals.css';
 import { Analytics } from '@vercel/analytics/next';
+import { AuthProvider } from '@/components/providers/AuthProvider';
 import { Navbar } from '@/components/layout/Navbar';
 
 const inter = Inter({
@@ -51,8 +52,10 @@ export default function RootLayout({
   return (
     <html lang="en" className={`${inter.variable} ${jetbrainsMono.variable} dark`}>
       <body className="min-h-screen bg-[#0B0D12] font-sans text-slate-100 antialiased selection:bg-indigo-500/30 selection:text-indigo-200">
-        <Navbar />
-        <main>{children}</main>
+        <AuthProvider>
+          <Navbar />
+          <main>{children}</main>
+        </AuthProvider>
         <Analytics />
       </body>
     </html>

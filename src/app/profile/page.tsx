@@ -2,15 +2,20 @@
 
 import React, { useMemo, useState } from 'react';
 import Link from 'next/link';
+import { signIn, signOut, useSession } from 'next-auth/react';
 import {
   Award,
   BookOpen,
   Check,
   CheckCircle2,
   Clock,
+  Cloud,
   Cpu,
   Edit3,
+  Globe,
   GraduationCap,
+  LogIn,
+  LogOut,
   Sparkles,
   TrendingUp,
 } from 'lucide-react';
@@ -31,15 +36,24 @@ export default function ProfilePage() {
   const experienceMode = useWorkspaceStore((s) => s.experienceMode);
   const setExperienceMode = useWorkspaceStore((s) => s.setExperienceMode);
   const completedLessons = useWorkspaceStore((s) => s.completedLessons);
+  const completedStarterLevels = useWorkspaceStore((s) => s.completedStarterLevels);
   const submissions = useWorkspaceStore((s) => s.submissions);
   const dailyGoal = useWorkspaceStore((s) => s.dailyGoal);
   const hasHydrated = useWorkspaceStore((s) => s.hasHydrated);
+
+  const { data: session, status: authStatus } = useSession();
+  const [syncMsg, setSyncMsg] = useState<string | null>(null);
+  const [syncing, setSyncing] = useState(false);
 
   const [editing, setEditing] = useState(false);
   const [nameDraft, setNameDraft] = useState(profile.displayName);
   const [headlineDraft, setHeadlineDraft] = useState(profile.headline);
   const [roleDraft, setRoleDraft] = useState(profile.targetRole);
   const [bioDraft, setBioDraft] = useState(profile.bio);
+  const [githubDraft, setGithubDraft] = useState(profile.socials?.github ?? '');
+  const [linkedinDraft, setLinkedinDraft] = useState(profile.socials?.linkedin ?? '');
+  const [twitterDraft, setTwitterDraft] = useState(profile.socials?.twitter ?? '');
+  const [websiteDraft, setWebsiteDraft] = useState(profile.socials?.website ?? '');
 
   const stats = useMemo(
     () =>
@@ -69,6 +83,10 @@ export default function ProfilePage() {
     setHeadlineDraft(profile.headline);
     setRoleDraft(profile.targetRole);
     setBioDraft(profile.bio);
+    setGithubDraft(profile.socials?.github ?? '');
+    setLinkedinDraft(profile.socials?.linkedin ?? '');
+    setTwitterDraft(profile.socials?.twitter ?? '');
+    setWebsiteDraft(profile.socials?.website ?? '');
     setEditing(true);
   };
 
@@ -79,12 +97,90 @@ export default function ProfilePage() {
       headline: headlineDraft.trim(),
       targetRole: roleDraft.trim(),
       bio: bioDraft.trim(),
+      socials: {
+        github: githubDraft.trim(),
+        linkedin: linkedinDraft.trim(),
+        twitter: twitterDraft.trim(),
+        website: websiteDraft.trim(),
+      },
     });
     setEditing(false);
   };
 
+  const handleCloudSync = async () => {
+    setSyncing(true);
+    setSyncMsg(null);
+    try {
+      const res = await fetch('/api/user/sync', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ profile, submissions, completedLessons, completedStarterLevels }),
+      });
+      const data = await res.json();
+      setSyncMsg(
+        data.synced
+          ? 'Synced to Postgres!'
+          : data.reason === 'no-database'
+          ? 'Signed in, but DATABASE_URL is not configured yet.'
+          : 'Sync failed.'
+      );
+    } catch {
+      setSyncMsg('Sync failed.');
+    } finally {
+      setSyncing(false);
+    }
+  };
+
   return (
     <div className="mx-auto max-w-6xl space-y-6 px-4 pb-16 pt-8 lg:px-6">
+      {/* Account & Cloud Sync Bar */}
+      <section className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-slate-800/90 bg-[#12151D] px-5 py-3.5">
+        <div className="flex items-center gap-3 text-xs text-slate-300">
+          <Cloud className="h-4 w-4 text-indigo-400" />
+          {authStatus === 'authenticated' && session?.user ? (
+            <span>
+              Signed in as <strong className="text-white">{session.user.email}</strong>
+              {syncMsg && <span className="ml-2 text-emerald-300">· {syncMsg}</span>}
+            </span>
+          ) : (
+            <span>
+              Records are saved locally in your browser. Sign in with Google to sync across devices.
+            </span>
+          )}
+        </div>
+        <div className="flex items-center gap-2">
+          {authStatus === 'authenticated' ? (
+            <>
+              <button
+                type="button"
+                onClick={handleCloudSync}
+                disabled={syncing}
+                className="rounded-lg bg-indigo-600 px-3 py-1.5 text-xs font-semibold text-white transition hover:bg-indigo-500 disabled:opacity-60"
+              >
+                {syncing ? 'Syncing...' : 'Sync Now'}
+              </button>
+              <button
+                type="button"
+                onClick={() => signOut()}
+                className="inline-flex items-center gap-1 rounded-lg border border-slate-700 bg-slate-800/80 px-3 py-1.5 text-xs font-medium text-slate-200 hover:bg-slate-700"
+              >
+                <LogOut className="h-3.5 w-3.5" />
+                Sign out
+              </button>
+            </>
+          ) : (
+            <button
+              type="button"
+              onClick={() => signIn('google')}
+              className="inline-flex items-center gap-1.5 rounded-lg bg-white px-3.5 py-1.5 text-xs font-semibold text-slate-900 transition hover:bg-slate-200"
+            >
+              <LogIn className="h-3.5 w-3.5" />
+              Continue with Google
+            </button>
+          )}
+        </div>
+      </section>
+
       {/* Profile Identity Card */}
       <section className="rounded-2xl border border-slate-800/90 bg-[#12151D] p-6">
         {editing ? (
@@ -143,6 +239,36 @@ export default function ProfilePage() {
                 className="w-full resize-none rounded-lg border border-slate-800 bg-[#0D1017] p-3 text-sm text-white focus:border-indigo-500/60 focus:outline-none"
               />
             </div>
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+              <input
+                type="url"
+                placeholder="GitHub URL (https://github.com/...)"
+                value={githubDraft}
+                onChange={(e) => setGithubDraft(e.target.value)}
+                className="w-full rounded-lg border border-slate-800 bg-[#0D1017] px-3 py-2 text-xs text-white focus:border-indigo-500/60 focus:outline-none"
+              />
+              <input
+                type="url"
+                placeholder="LinkedIn URL (https://linkedin.com/in/...)"
+                value={linkedinDraft}
+                onChange={(e) => setLinkedinDraft(e.target.value)}
+                className="w-full rounded-lg border border-slate-800 bg-[#0D1017] px-3 py-2 text-xs text-white focus:border-indigo-500/60 focus:outline-none"
+              />
+              <input
+                type="url"
+                placeholder="X / Twitter URL (https://x.com/...)"
+                value={twitterDraft}
+                onChange={(e) => setTwitterDraft(e.target.value)}
+                className="w-full rounded-lg border border-slate-800 bg-[#0D1017] px-3 py-2 text-xs text-white focus:border-indigo-500/60 focus:outline-none"
+              />
+              <input
+                type="url"
+                placeholder="Website / Portfolio URL (https://...)"
+                value={websiteDraft}
+                onChange={(e) => setWebsiteDraft(e.target.value)}
+                className="w-full rounded-lg border border-slate-800 bg-[#0D1017] px-3 py-2 text-xs text-white focus:border-indigo-500/60 focus:outline-none"
+              />
+            </div>
             <div className="flex justify-end gap-2">
               <button
                 type="button"
@@ -181,6 +307,29 @@ export default function ProfilePage() {
                 <p className="mt-1 text-xs text-slate-500">
                   {hasHydrated ? profile.bio : ''}
                 </p>
+                {hasHydrated && profile.socials && (
+                  <div className="mt-2.5 flex flex-wrap gap-2">
+                    {[
+                      { label: 'GitHub', url: profile.socials.github },
+                      { label: 'LinkedIn', url: profile.socials.linkedin },
+                      { label: 'X / Twitter', url: profile.socials.twitter },
+                      { label: 'Website', url: profile.socials.website },
+                    ]
+                      .filter((s) => Boolean(s.url))
+                      .map((s) => (
+                        <a
+                          key={s.label}
+                          href={s.url}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="inline-flex items-center gap-1 rounded-full border border-slate-700/80 bg-[#0D1017] px-2.5 py-0.5 text-[11px] font-medium text-indigo-300 transition hover:border-indigo-500/50 hover:text-indigo-200"
+                        >
+                          <Globe className="h-3 w-3" />
+                          {s.label}
+                        </a>
+                      ))}
+                  </div>
+                )}
               </div>
             </div>
 

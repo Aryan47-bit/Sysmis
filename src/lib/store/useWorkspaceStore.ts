@@ -175,6 +175,12 @@ export interface UserProfile {
   headline: string;
   bio: string;
   targetRole: string;
+  socials?: {
+    github?: string;
+    linkedin?: string;
+    twitter?: string;
+    website?: string;
+  };
 }
 
 export interface PersonalNote {
@@ -200,6 +206,7 @@ interface WorkspaceStoreState {
   experienceMode: ExperienceMode;
   completedLessons: string[];
   completedStarterLevels: string[];
+  skipStarterOnStartup: boolean;
   profile: UserProfile;
   personalNotes: PersonalNote[];
   engineStatus: EngineStatus;
@@ -209,6 +216,7 @@ interface WorkspaceStoreState {
   setEngineStatus: (status: EngineStatus) => void;
   setDailyGoal: (goal: number) => void;
   setExperienceMode: (mode: ExperienceMode) => void;
+  setSkipStarterOnStartup: (skip: boolean) => void;
   markLessonComplete: (lessonId: string) => void;
   markStarterLevelComplete: (levelId: string) => void;
   updateProfile: (patch: Partial<UserProfile>) => void;
@@ -249,6 +257,7 @@ export const useWorkspaceStore = create<WorkspaceStoreState>()(
       experienceMode: 'beginner',
       completedLessons: [],
       completedStarterLevels: [],
+      skipStarterOnStartup: false,
       profile: DEFAULT_PROFILE,
       personalNotes: [],
       engineStatus: DEFAULT_ENGINE_STATUS,
@@ -259,6 +268,7 @@ export const useWorkspaceStore = create<WorkspaceStoreState>()(
       setDailyGoal: (goal) =>
         set({ dailyGoal: Math.max(1, Math.min(10, Math.round(goal))) }),
       setExperienceMode: (mode) => set({ experienceMode: mode }),
+      setSkipStarterOnStartup: (skip) => set({ skipStarterOnStartup: skip }),
       markLessonComplete: (lessonId) =>
         set((state) => ({
           completedLessons: state.completedLessons.includes(lessonId)
