@@ -2,6 +2,7 @@
 
 import React, { useCallback, useMemo, useRef, useState } from 'react';
 import {
+  addEdge,
   applyEdgeChanges,
   applyNodeChanges,
   Background,
@@ -12,16 +13,18 @@ import {
   ReactFlow,
   ReactFlowProvider,
   useReactFlow,
-  addEdge,
   type Connection,
+  type Edge,
   type EdgeChange,
   type NodeChange,
-  type Edge,
 } from '@xyflow/react';
 import {
+  CheckCircle2,
+  Compass,
   LayoutGrid,
   Loader2,
   Play,
+  Plus,
   RotateCcw,
   Sparkles,
   Trash2,
@@ -29,6 +32,7 @@ import {
 } from 'lucide-react';
 import type {
   ComponentType,
+  GradingResult,
   SystemDesignProblem,
   SystemEdgeData,
   SystemFlowEdge,
@@ -36,7 +40,8 @@ import type {
   SystemNodeData,
 } from '@/lib/grading/types';
 import { COMPONENT_CATALOG_MAP } from '@/lib/componentsCatalog';
-import { generateId } from '@/lib/utils';
+import { useWorkspaceStore } from '@/lib/store/useWorkspaceStore';
+import { cn, generateId } from '@/lib/utils';
 import { CustomSystemNode } from './CustomSystemNode';
 import { ComponentPalette } from './ComponentPalette';
 import { NodeInspectorModal } from './NodeInspectorModal';
@@ -48,6 +53,7 @@ interface SystemCanvasInnerProps {
   problem: SystemDesignProblem;
   nodes: SystemFlowNode[];
   edges: SystemFlowEdge[];
+  latestResult: GradingResult | null;
   isEvaluating: boolean;
   onNodesChangeAll: (nodes: SystemFlowNode[]) => void;
   onEdgesChangeAll: (edges: SystemFlowEdge[]) => void;
@@ -66,6 +72,7 @@ function SystemCanvasInner({
   problem,
   nodes,
   edges,
+  latestResult,
   isEvaluating,
   onNodesChangeAll,
   onEdgesChangeAll,
@@ -79,21 +86,112 @@ function SystemCanvasInner({
   onAutoLayout,
   onSubmit,
 }: SystemCanvasInnerProps) {
+  const experienceMode = useWorkspaceStore((s) => s.experienceMode);
+  const hasHydrated = useWorkspaceStore((s) => s.hasHydrated);
+  const isBeginner = (hasHydrated ? experienceMode : 'beginner') === 'beginner';
+
   const wrapperRef = useRef<HTMLDivElement>(null);
   const { screenToFlowPosition, fitView } = useReactFlow();
   const [inspectNodeId, setInspectNodeId] = useState<string | null>(null);
   const [selectedEdgeId, setSelectedEdgeId] = useState<string | null>(null);
   const [edgeDraftLabel, setEdgeDraftLabel] = useState('');
+  const [guidedOpen, setGuidedOpen] = useState(true);
 
   const inspectedNode = useMemo(
     () => nodes.find((n) => n.id === inspectNodeId) ?? null,
     [nodes, inspectNodeId]
   );
-
   const selectedEdge = useMemo(
     () => edges.find((e) => e.id === selectedEdgeId) ?? null,
     [edges, selectedEdgeId]
   );
+
+  // Detect live orphans & direct Client->Storage anti-patterns for instant on-canvas highlighting
+  const canvasDiagnostics = useMemo(() => {
+    const orphanIds = new Set<string>();
+    const badEdgeIds = new Set<string>();
+    const nodeById = new Map(nodes.map((n) => [n.id, n]));
+    const connected = new Set<string>();
+
+    for (const e of edges) {
+      connected.add(e.source);
+      connected.add(e.target);
+      const s = nodeById.get(e.source);
+      const t = nodeById.get(e.target);
+      if (
+        s?.data.componentType === 'client' &&
+        t &&
+        (t.data.componentType === 'sql_db' ||
+          t.data.componentType === 'nosql_db' ||
+          t.data.componentType === 'cache')
+      ) {
+        badEdgeIds.add(e.id);
+      }
+    }
+
+    // Highlight disconnected nodes whenever we have 2+ nodes and at least a submission or live build
+    if (nodes.length >= 2 && (latestResult || edges.length >= 1)) {
+      for (const n of nodes) {
+        if (!connected.has(n.id)) orphanIds.add(n.id);
+      }
+    }
+
+    return { orphanIds, badEdgeIds };
+  }, [nodes, edges, latestResult]);
+
+  // Compute Guided Next Step from positive deterministic rules
+  const guidedState = useMemo(() => {
+    const positiveRules = problem.deterministicRules.filter((r) => !r.isAntiPattern);
+    const presentTypes = new Set(nodes.map((n) => n.data.componentType));
+    const corpus = nodes
+      .map((n) => [n.data.label, n.data.sublabel ?? '', ...(n.data.tags ?? []), n.data.notes ?? ''].join(' '))
+      .join(' ')
+      .toLowerCase();
+
+    let completed = 0;
+    let nextRule: (typeof positiveRules)[number] | null = null;
+    let suggestedAdd: ComponentType | null = null;
+
+    for (const r of positiveRules) {
+      const c = r.check;
+      let ok = false;
+      const targets = [
+        ...(c.targetComponent ? [c.targetComponent] : []),
+        ...(c.targetComponents ?? []),
+      ];
+
+      if (c.type === 'has_component') {
+        ok = targets.some((t) => presentTypes.has(t));
+        if (!ok && targets.length > 0 && !suggestedAdd) suggestedAdd = targets[0];
+      } else if (c.type === 'edge_exists') {
+        const hasSrc =
+          (!c.sourceComponent && !c.sourceComponents) ||
+          [...(c.sourceComponent ? [c.sourceComponent] : []), ...(c.sourceComponents ?? [])].some((t) =>
+            presentTypes.has(t)
+          );
+        const hasTgt = targets.some((t) => presentTypes.has(t));
+        // Simple live edge/presence indicator
+        const resultMatch = latestResult?.passedCriteria.some((p) => p.ruleId === r.id);
+        ok = Boolean(resultMatch) || (hasSrc && hasTgt && edges.length >= nodes.length - 1);
+        if (!hasTgt && targets.length > 0 && !nextRule) suggestedAdd = targets[0];
+      } else if (c.type === 'node_metadata_keyword') {
+        ok = (c.keywords ?? []).some((kw) => corpus.includes(kw.toLowerCase()));
+      } else if (c.type === 'scratchpad_keyword') {
+        ok = Boolean(latestResult?.passedCriteria.some((p) => p.ruleId === r.id));
+      }
+
+      if (ok) {
+        completed++;
+      } else if (!nextRule) {
+        nextRule = r;
+        if (!suggestedAdd && targets.length > 0 && !targets.some((t) => presentTypes.has(t))) {
+          suggestedAdd = targets[0];
+        }
+      }
+    }
+
+    return { total: positiveRules.length, completed, nextRule, suggestedAdd };
+  }, [problem.deterministicRules, nodes, edges, latestResult]);
 
   const createNodeAt = useCallback(
     (type: ComponentType, position: { x: number; y: number }) => {
@@ -119,10 +217,10 @@ function SystemCanvasInner({
   const handleQuickAdd = useCallback(
     (type: ComponentType) => {
       const bounds = wrapperRef.current?.getBoundingClientRect();
-      const centerX = bounds ? bounds.left + bounds.width * 0.56 : 500;
+      const centerX = bounds ? bounds.left + bounds.width * 0.55 : 500;
       const centerY = bounds ? bounds.top + bounds.height * 0.45 : 300;
       const jitter = (nodes.length % 5) * 28;
-      const pos = screenToFlowPosition({ x: centerX + jitter, y: centerY + jitter - 40 });
+      const pos = screenToFlowPosition({ x: centerX + jitter, y: centerY + jitter - 32 });
       createNodeAt(type, pos);
     },
     [nodes.length, screenToFlowPosition, createNodeAt]
@@ -194,37 +292,58 @@ function SystemCanvasInner({
     [screenToFlowPosition, createNodeAt]
   );
 
+  // Inject on-canvas visual highlights for orphans without mutating persisted store data
+  const displayNodes: SystemFlowNode[] = useMemo(
+    () =>
+      nodes.map((n) => {
+        if (!canvasDiagnostics.orphanIds.has(n.id)) return n;
+        return {
+          ...n,
+          data: {
+            ...n.data,
+            issueHint: 'Connect me!',
+          },
+        };
+      }),
+    [nodes, canvasDiagnostics.orphanIds]
+  );
+
   const styledEdges: SystemFlowEdge[] = useMemo(
     () =>
-      edges.map((e) => ({
-        ...e,
-        type: e.type || 'smoothstep',
-        animated: e.animated ?? true,
-        className: 'edge-animated-normal',
-        style: {
-          stroke: e.selected ? '#A5B4FC' : '#6366F1',
-          strokeWidth: e.selected ? 2.4 : 1.85,
-        },
-        labelStyle: {
-          fill: '#E4E4E7',
-          fontFamily: 'var(--font-jetbrains-mono), monospace',
-          fontSize: 10,
-          fontWeight: 500,
-        },
-        labelBgStyle: {
-          fill: '#111116',
-          fillOpacity: 0.92,
-        },
-        labelBgPadding: [5, 3] as [number, number],
-        labelBgBorderRadius: 4,
-        markerEnd: {
-          type: MarkerType.ArrowClosed,
-          color: e.selected ? '#A5B4FC' : '#6366F1',
-          width: 14,
-          height: 14,
-        },
-      })),
-    [edges]
+      edges.map((e) => {
+        const isBad = canvasDiagnostics.badEdgeIds.has(e.id);
+        const stroke = isBad ? '#EF4444' : e.selected ? '#A5B4FC' : '#6366F1';
+        return {
+          ...e,
+          type: e.type || 'smoothstep',
+          animated: e.animated ?? true,
+          label: isBad ? 'Unsafe direct link!' : e.label,
+          className: isBad ? 'edge-animated-congested' : 'edge-animated-normal',
+          style: {
+            stroke,
+            strokeWidth: isBad ? 2.6 : e.selected ? 2.4 : 1.85,
+          },
+          labelStyle: {
+            fill: isBad ? '#FCA5A5' : '#E4E4E7',
+            fontFamily: 'var(--font-jetbrains-mono), monospace',
+            fontSize: 10,
+            fontWeight: isBad ? 700 : 500,
+          },
+          labelBgStyle: {
+            fill: isBad ? '#2A0F14' : '#12151D',
+            fillOpacity: 0.94,
+          },
+          labelBgPadding: [5, 3] as [number, number],
+          labelBgBorderRadius: 4,
+          markerEnd: {
+            type: MarkerType.ArrowClosed,
+            color: stroke,
+            width: 14,
+            height: 14,
+          },
+        };
+      }),
+    [edges, canvasDiagnostics.badEdgeIds]
   );
 
   const handleAutoLayout = () => {
@@ -237,7 +356,7 @@ function SystemCanvasInner({
   const handleLoadStarter = () => {
     onLoadStarter();
     requestAnimationFrame(() => {
-      setTimeout(() => fitView({ padding: 0.25, duration: 300 }), 40);
+      setTimeout(() => fitView({ padding: 0.24, duration: 300 }), 40);
     });
   };
 
@@ -246,192 +365,256 @@ function SystemCanvasInner({
     setEdgeDraftLabel(typeof edge.label === 'string' ? edge.label : '');
   };
 
+  const showGuidedBanner = isBeginner && guidedOpen && guidedState.total > 0;
+
   return (
-    <div className="flex h-full flex-col bg-[#09090B]">
+    <div className="flex h-full flex-col bg-[#0B0D12]">
       {/* Top Canvas Toolbar */}
-      <div className="flex h-11 shrink-0 items-center justify-between gap-2 border-b border-zinc-800/90 bg-[#0E0E12] px-3">
-        <div className="flex items-center gap-1.5 overflow-x-auto">
+      <div className="flex h-11 shrink-0 items-center justify-between gap-2 border-b border-slate-800/85 bg-[#0F121A] px-3">
+        <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar">
           <button
+            type="button"
             onClick={handleLoadStarter}
-            className="inline-flex items-center gap-1.5 rounded-lg border border-zinc-800 bg-zinc-900 px-2.5 py-1.5 text-[11px] font-medium text-zinc-200 transition hover:border-indigo-500/45 hover:bg-zinc-800 whitespace-nowrap"
-            title={`Load starter diagram for ${problem.shortTitle}`}
+            className="inline-flex items-center gap-1.5 rounded-lg bg-slate-800/80 px-2.5 py-1.5 text-[11px] font-medium text-slate-200 transition hover:bg-slate-700 whitespace-nowrap"
           >
             <Sparkles className="h-3 w-3 text-indigo-400" />
-            <span>Load Starter Template</span>
+            <span>Starter Template</span>
           </button>
 
           <button
+            type="button"
             onClick={handleAutoLayout}
-            className="inline-flex items-center gap-1.5 rounded-lg border border-zinc-800 bg-zinc-900 px-2.5 py-1.5 text-[11px] font-medium text-zinc-300 transition hover:border-zinc-700 hover:text-white whitespace-nowrap"
-            title="Arrange nodes left-to-right automatically"
+            className="inline-flex items-center gap-1.5 rounded-lg bg-slate-900 px-2.5 py-1.5 text-[11px] font-medium text-slate-300 transition hover:bg-slate-800 hover:text-white whitespace-nowrap"
           >
             <LayoutGrid className="h-3 w-3" />
-            <span className="hidden sm:inline">Auto-Layout</span>
+            <span className="hidden sm:inline">Arrange</span>
           </button>
 
           <button
+            type="button"
             onClick={onResetCanvas}
-            className="inline-flex items-center gap-1.5 rounded-lg border border-zinc-800 bg-zinc-900 px-2.5 py-1.5 text-[11px] font-medium text-zinc-400 transition hover:border-rose-500/40 hover:text-rose-300 whitespace-nowrap"
-            title="Clear all nodes and edges"
+            className="inline-flex items-center gap-1.5 rounded-lg bg-slate-900 px-2.5 py-1.5 text-[11px] font-medium text-slate-400 transition hover:text-rose-300 whitespace-nowrap"
           >
             <RotateCcw className="h-3 w-3" />
-            <span className="hidden md:inline">Reset</span>
+            <span className="hidden md:inline">Clear</span>
           </button>
 
-          <span className="ml-1 hidden rounded border border-zinc-800/90 bg-[#141419] px-2 py-0.5 font-mono text-[10px] text-zinc-500 xl:inline">
-            {nodes.length} nodes · {edges.length} edges
-          </span>
+          {isBeginner && (
+            <button
+              type="button"
+              onClick={() => setGuidedOpen((v) => !v)}
+              className={cn(
+                'inline-flex items-center gap-1 rounded-lg px-2 py-1.5 text-[11px] font-medium transition whitespace-nowrap',
+                guidedOpen
+                  ? 'bg-emerald-500/15 text-emerald-300'
+                  : 'text-slate-400 hover:bg-slate-800 hover:text-slate-200'
+              )}
+              title="Toggle step-by-step beginner coach"
+            >
+              <Compass className="h-3 w-3" />
+              <span className="hidden lg:inline">Guide</span>
+            </button>
+          )}
         </div>
 
         <button
+          type="button"
           onClick={onSubmit}
           disabled={isEvaluating}
-          className="inline-flex shrink-0 items-center gap-1.5 rounded-lg bg-indigo-600 px-3.5 py-1.5 text-xs font-semibold text-white shadow-[0_0_16px_rgba(99,102,241,0.35)] transition hover:bg-indigo-500 disabled:cursor-not-allowed disabled:opacity-60 whitespace-nowrap"
+          className="inline-flex shrink-0 items-center gap-1.5 rounded-lg bg-indigo-600 px-3.5 py-1.5 text-xs font-semibold text-white shadow-[0_0_16px_rgba(99,102,241,0.3)] transition hover:bg-indigo-500 disabled:opacity-60 whitespace-nowrap"
         >
           {isEvaluating ? (
             <>
               <Loader2 className="h-3.5 w-3.5 animate-spin" />
-              <span>Evaluating...</span>
+              <span>Checking...</span>
             </>
           ) : (
             <>
               <Play className="h-3.5 w-3.5 fill-current" />
-              <span>Submit Architecture</span>
+              <span>Check Design</span>
             </>
           )}
         </button>
       </div>
 
-      {/* React Flow Canvas Area */}
-      <div
-        ref={wrapperRef}
-        className="relative flex-1 min-h-0"
-        onDragOver={onDragOver}
-        onDrop={onDrop}
-      >
+      {/* Guided Step-by-Step Coach Bar (Beginner Mode) */}
+      {showGuidedBanner && (
+        <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-b border-emerald-500/20 bg-gradient-to-r from-emerald-950/35 via-[#111821] to-[#12151D] px-3.5 py-2 text-xs">
+          <div className="flex min-w-0 items-center gap-2.5">
+            {guidedState.nextRule ? (
+              <>
+                <span className="shrink-0 rounded-full bg-emerald-500/20 px-2 py-0.5 font-mono text-[10px] font-semibold text-emerald-300">
+                  {guidedState.completed}/{guidedState.total}
+                </span>
+                <span className="truncate text-slate-200">
+                  <strong className="text-emerald-200">Next goal:</strong>{' '}
+                  {guidedState.nextRule.failFeedback}
+                </span>
+              </>
+            ) : (
+              <span className="flex items-center gap-1.5 font-medium text-emerald-300">
+                <CheckCircle2 className="h-3.5 w-3.5" />
+                Looks ready! Click <strong>Check Design</strong> to get your full score breakdown.
+              </span>
+            )}
+          </div>
+
+          <div className="flex shrink-0 items-center gap-1.5">
+            {guidedState.nextRule && guidedState.suggestedAdd && (
+              <button
+                type="button"
+                onClick={() => handleQuickAdd(guidedState.suggestedAdd!)}
+                className="inline-flex items-center gap-1 rounded-md bg-emerald-600/25 px-2.5 py-1 text-[11px] font-semibold text-emerald-200 ring-1 ring-emerald-500/40 transition hover:bg-emerald-600/35"
+              >
+                <Plus className="h-3 w-3" />
+                Add {COMPONENT_CATALOG_MAP[guidedState.suggestedAdd].shortLabel}
+              </button>
+            )}
+            <button
+              type="button"
+              onClick={() => setGuidedOpen(false)}
+              className="rounded p-0.5 text-slate-500 hover:bg-slate-800 hover:text-slate-200"
+              aria-label="Hide guide"
+            >
+              <X className="h-3.5 w-3.5" />
+            </button>
+          </div>
+        </div>
+      )}
+
+      {/* Docked Palette + React Flow Canvas Row */}
+      <div className="flex flex-1 min-h-0 overflow-hidden">
         <ComponentPalette onQuickAdd={handleQuickAdd} />
 
-        {/* Empty Canvas Helper Hint */}
-        {nodes.length === 0 && (
-          <div className="pointer-events-none absolute inset-0 z-10 flex items-center justify-center pl-48">
-            <div className="rounded-xl border border-dashed border-zinc-700/80 bg-[#111115]/90 px-6 py-5 text-center backdrop-blur-sm">
-              <p className="text-sm font-medium text-zinc-200">
-                Canvas is empty
-              </p>
-              <p className="mt-1 text-xs text-zinc-500">
-                Drag components from the left palette or click{' '}
-                <span className="text-indigo-400">Load Starter Template</span> above.
-              </p>
+        <div
+          ref={wrapperRef}
+          className="relative flex-1 min-w-0 min-h-0"
+          onDragOver={onDragOver}
+          onDrop={onDrop}
+        >
+          {nodes.length === 0 && (
+            <div className="pointer-events-none absolute inset-0 z-10 flex items-center justify-center">
+              <div className="rounded-2xl border border-dashed border-slate-700 bg-[#12151D]/90 px-6 py-5 text-center backdrop-blur-sm">
+                <p className="text-sm font-medium text-slate-200">Start with a simple flow</p>
+                <p className="mt-1 text-xs text-slate-400">
+                  Drag blocks from the left or click{' '}
+                  <span className="text-indigo-400">Starter Template</span> above.
+                </p>
+              </div>
             </div>
-          </div>
-        )}
+          )}
 
-        {/* Floating Edge Editor Bar */}
-        {selectedEdge && (
-          <div className="absolute right-3 top-3 z-30 flex flex-col gap-2 rounded-xl border border-zinc-700 bg-[#121217]/95 p-3 shadow-2xl backdrop-blur-md">
-            <div className="flex items-center justify-between gap-4">
-              <span className="font-mono text-[10px] font-semibold uppercase tracking-wider text-zinc-400">
-                Edit Connection Label
-              </span>
-              <button
-                onClick={() => setSelectedEdgeId(null)}
-                className="text-zinc-500 hover:text-zinc-200"
-              >
-                <X className="h-3.5 w-3.5" />
-              </button>
-            </div>
-            <div className="flex items-center gap-1.5">
-              <input
-                type="text"
-                value={edgeDraftLabel}
-                onChange={(e) => setEdgeDraftLabel(e.target.value)}
-                onKeyDown={(e) => {
-                  if (e.key === 'Enter') {
+          {selectedEdge && (
+            <div className="absolute right-3 top-3 z-30 flex flex-col gap-2 rounded-xl border border-slate-700 bg-[#131722]/95 p-3 shadow-2xl backdrop-blur-md">
+              <div className="flex items-center justify-between gap-4">
+                <span className="font-mono text-[10px] font-semibold uppercase tracking-wider text-slate-400">
+                  Connection Label
+                </span>
+                <button
+                  onClick={() => setSelectedEdgeId(null)}
+                  className="text-slate-400 hover:text-white"
+                  aria-label="Close edge editor"
+                >
+                  <X className="h-3.5 w-3.5" />
+                </button>
+              </div>
+              <div className="flex items-center gap-1.5">
+                <input
+                  id="edge-label-input"
+                  name="edgeLabel"
+                  aria-label="Edge label"
+                  type="text"
+                  value={edgeDraftLabel}
+                  onChange={(e) => setEdgeDraftLabel(e.target.value)}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter') {
+                      onUpdateEdgeLabel(selectedEdge.id, edgeDraftLabel.trim());
+                      setSelectedEdgeId(null);
+                    }
+                  }}
+                  placeholder="e.g., Sync HTTP"
+                  className="w-36 rounded-md border border-slate-700 bg-[#0B0D12] px-2 py-1 font-mono text-[11px] text-slate-100 focus:border-indigo-500/60 focus:outline-none"
+                />
+                <button
+                  onClick={() => {
                     onUpdateEdgeLabel(selectedEdge.id, edgeDraftLabel.trim());
                     setSelectedEdgeId(null);
-                  }
-                }}
-                placeholder="e.g., Sync HTTP"
-                className="w-36 rounded-md border border-zinc-800 bg-[#0A0A0E] px-2 py-1 font-mono text-[11px] text-zinc-100 focus:border-indigo-500/60 focus:outline-none"
-              />
-              <button
-                onClick={() => {
-                  onUpdateEdgeLabel(selectedEdge.id, edgeDraftLabel.trim());
-                  setSelectedEdgeId(null);
-                }}
-                className="rounded-md bg-indigo-600 px-2 py-1 text-[11px] font-medium text-white hover:bg-indigo-500"
-              >
-                Set
-              </button>
-              <button
-                onClick={() => {
-                  onRemoveEdge(selectedEdge.id);
-                  setSelectedEdgeId(null);
-                }}
-                className="rounded-md border border-rose-500/35 bg-rose-500/10 p-1 text-rose-300 hover:bg-rose-500/20"
-                title="Delete edge"
-              >
-                <Trash2 className="h-3.5 w-3.5" />
-              </button>
-            </div>
-            <div className="flex max-w-[230px] flex-wrap gap-1">
-              {EDGE_LABEL_PRESETS.map((preset) => (
+                  }}
+                  className="rounded-md bg-indigo-600 px-2 py-1 text-[11px] font-medium text-white hover:bg-indigo-500"
+                >
+                  Set
+                </button>
                 <button
-                  key={preset}
                   onClick={() => {
-                    onUpdateEdgeLabel(selectedEdge.id, preset);
+                    onRemoveEdge(selectedEdge.id);
                     setSelectedEdgeId(null);
                   }}
-                  className="rounded border border-zinc-800 bg-zinc-900 px-1.5 py-0.5 font-mono text-[9.5px] text-zinc-400 hover:border-indigo-500/40 hover:text-zinc-200"
+                  className="rounded-md border border-rose-500/35 bg-rose-500/10 p-1 text-rose-300 hover:bg-rose-500/20"
+                  title="Delete edge"
                 >
-                  {preset}
+                  <Trash2 className="h-3.5 w-3.5" />
                 </button>
-              ))}
+              </div>
+              <div className="flex max-w-[230px] flex-wrap gap-1">
+                {EDGE_LABEL_PRESETS.map((preset) => (
+                  <button
+                    key={preset}
+                    onClick={() => {
+                      onUpdateEdgeLabel(selectedEdge.id, preset);
+                      setSelectedEdgeId(null);
+                    }}
+                    className="rounded border border-slate-800 bg-slate-900 px-1.5 py-0.5 font-mono text-[9.5px] text-slate-400 hover:border-indigo-500/40 hover:text-slate-100"
+                  >
+                    {preset}
+                  </button>
+                ))}
+              </div>
             </div>
-          </div>
-        )}
+          )}
 
-        <ReactFlow
-          nodes={nodes}
-          edges={styledEdges}
-          nodeTypes={NODE_TYPES}
-          onNodesChange={onNodesChange}
-          onEdgesChange={onEdgesChange}
-          onConnect={onConnect}
-          onNodeClick={(_, node) => {
-            setSelectedEdgeId(null);
-            setInspectNodeId(node.id);
-          }}
-          onEdgeClick={handleEdgeClick}
-          onPaneClick={() => setSelectedEdgeId(null)}
-          snapToGrid
-          snapGrid={[16, 16]}
-          fitView
-          fitViewOptions={{ padding: 0.28 }}
-          deleteKeyCode={['Backspace', 'Delete']}
-          proOptions={{ hideAttribution: true }}
-        >
-          <Background variant={BackgroundVariant.Dots} gap={20} size={1.1} color="#27272a" />
-          <Controls position="bottom-right" className="!mb-2 !mr-2" />
-          <MiniMap
-            position="bottom-right"
-            className="!mb-14 !mr-2 hidden sm:block"
-            nodeColor={(n) => {
-              const t = (n.data as SystemNodeData)?.componentType;
-              return COMPONENT_CATALOG_MAP[t]?.accentHex ?? '#6366F1';
+          <ReactFlow
+            nodes={displayNodes}
+            edges={styledEdges}
+            nodeTypes={NODE_TYPES}
+            onNodesChange={onNodesChange}
+            onEdgesChange={onEdgesChange}
+            onConnect={onConnect}
+            onNodeClick={(_, node) => {
+              setSelectedEdgeId(null);
+              setInspectNodeId(node.id);
             }}
-            maskColor="rgba(9, 9, 11, 0.72)"
-            pannable
-            zoomable
-          />
-        </ReactFlow>
+            onEdgeClick={handleEdgeClick}
+            onPaneClick={() => setSelectedEdgeId(null)}
+            snapToGrid
+            snapGrid={[16, 16]}
+            fitView
+            fitViewOptions={{ padding: 0.24 }}
+            deleteKeyCode={['Backspace', 'Delete']}
+            proOptions={{ hideAttribution: true }}
+          >
+            <Background variant={BackgroundVariant.Dots} gap={20} size={1.1} color="#232a3b" />
+            <Controls position="bottom-left" className="!mb-2.5 !ml-2.5" />
+            <MiniMap
+              position="bottom-right"
+              style={{ width: 132, height: 84 }}
+              className="!mb-2.5 !mr-2.5 hidden sm:block"
+              nodeColor={(n) => {
+                const t = (n.data as SystemNodeData)?.componentType;
+                return COMPONENT_CATALOG_MAP[t]?.accentHex ?? '#6366F1';
+              }}
+              maskColor="rgba(11, 13, 18, 0.72)"
+              pannable
+              zoomable
+            />
+          </ReactFlow>
 
-        <NodeInspectorModal
-          node={inspectedNode}
-          onClose={() => setInspectNodeId(null)}
-          onSave={onUpdateNodeData}
-          onDelete={onRemoveNode}
-        />
+          <NodeInspectorModal
+            node={inspectedNode}
+            onClose={() => setInspectNodeId(null)}
+            onSave={onUpdateNodeData}
+            onDelete={onRemoveNode}
+          />
+        </div>
       </div>
     </div>
   );

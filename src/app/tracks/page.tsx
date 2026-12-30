@@ -28,7 +28,7 @@ export default function TracksPage() {
         </div>
         <h1 className="text-3xl font-bold tracking-tight text-white">Learning Tracks</h1>
         <p className="mt-2 max-w-2xl text-sm text-zinc-400">
-          Work through three curated paths in order — starting with caching and rate limiting before advancing to real-time fan-out and strict ACID concurrency control.
+          Work through six curated paths covering all 60 challenges (15 Easy · 35 Medium · 10 Hard) — from high-throughput foundations to distributed consensus and geospatial routing.
         </p>
       </div>
 

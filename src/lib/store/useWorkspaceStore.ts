@@ -168,15 +168,190 @@ export function computeAutoLayout(
   }));
 }
 
+export type ExperienceMode = 'beginner' | 'interview';
+
+export interface UserProfile {
+  displayName: string;
+  headline: string;
+  bio: string;
+  targetRole: string;
+}
+
+export interface ForumReply {
+  id: string;
+  authorName: string;
+  authorBadge?: string;
+  body: string;
+  createdAt: number;
+  likes: number;
+  likedByMe?: boolean;
+}
+
+export type ForumCategory =
+  | 'Beginner Questions'
+  | 'Architecture Critique'
+  | 'Show & Tell'
+  | 'Interview Tips';
+
+export interface ForumPost {
+  id: string;
+  title: string;
+  body: string;
+  category: ForumCategory;
+  problemSlug?: string;
+  authorName: string;
+  authorBadge?: string;
+  createdAt: number;
+  likes: number;
+  likedByMe?: boolean;
+  views: number;
+  replies: ForumReply[];
+}
+
+const DEFAULT_PROFILE: UserProfile = {
+  displayName: 'System Learner',
+  headline: 'Building distributed systems intuition, one diagram at a time',
+  bio: 'Practicing visual architecture trade-offs on Sysmis.',
+  targetRole: 'Full-Stack / Backend Engineer',
+};
+
+const SEED_FORUM_POSTS: ForumPost[] = [
+  {
+    id: 'post-seed-1',
+    title: 'When do I actually need a Message Queue instead of just calling the server?',
+    body: 'I keep seeing Kafka / Message Queue in almost every medium problem. As a beginner, I do not really get why Server A cannot just send an HTTP request straight to Server B. Can someone explain it with a simple analogy?',
+    category: 'Beginner Questions',
+    authorName: 'Maya Chen',
+    authorBadge: 'Learner',
+    createdAt: Date.now() - 1000 * 60 * 60 * 6,
+    likes: 42,
+    views: 318,
+    replies: [
+      {
+        id: 'rep-1a',
+        authorName: 'Arjun Mehta',
+        authorBadge: 'Mentor',
+        body: 'Think of a restaurant! Calling Server B directly is like the waiter standing next to the stove staring at the chef until the pasta finishes — nobody else gets seated. A Message Queue is the ticket rail: the waiter clips the order ticket, goes right back to greeting guests, and the chef (Worker) cooks tickets at a safe pace.',
+        createdAt: Date.now() - 1000 * 60 * 60 * 5,
+        likes: 29,
+      },
+      {
+        id: 'rep-1b',
+        authorName: 'Sofia Rossi',
+        authorBadge: 'Builder',
+        body: 'Also huge bonus: if the chef steps out for 2 minutes (a server restarts), the ticket is still safely pinned on the rail instead of vanishing!',
+        createdAt: Date.now() - 1000 * 60 * 60 * 4,
+        likes: 15,
+      },
+    ],
+  },
+  {
+    id: 'post-seed-2',
+    title: 'How I finally understood URL Shortener (coat-check analogy + Redis tip)',
+    body: 'If you are stuck on Problem #1, stop worrying about Base62 math for a minute. Just picture a busy coat check: 100 people ask for their coat back for every 1 person dropping a coat off. Put the 20% most popular coats right behind the front desk (Redis Cache) so you do not walk to the basement warehouse (SQL DB) every single time!',
+    category: 'Beginner Questions',
+    problemSlug: 'url-shortener',
+    authorName: 'Daniel Park',
+    authorBadge: 'Streak 14d',
+    createdAt: Date.now() - 1000 * 60 * 60 * 24,
+    likes: 61,
+    views: 504,
+    replies: [
+      {
+        id: 'rep-2a',
+        authorName: 'Nisha Patel',
+        authorBadge: 'Learner',
+        body: 'This clicked way faster than any textbook chapter. Adding a Redis Cache between URL API and SQL bumped my score from 40% to 85% immediately!',
+        createdAt: Date.now() - 1000 * 60 * 60 * 20,
+        likes: 18,
+      },
+    ],
+  },
+  {
+    id: 'post-seed-3',
+    title: 'Critique my Ticket Booking setup: Redis Lock vs SQL FOR UPDATE?',
+    body: 'In #51 Ticket Booking, if PostgreSQL already prevents double-bookings using SELECT ... FOR UPDATE inside a transaction, why do we also need a Redis lock in front? Feels redundant!',
+    category: 'Architecture Critique',
+    problemSlug: 'ticket-booking',
+    authorName: 'Leo Morales',
+    authorBadge: 'Builder',
+    createdAt: Date.now() - 1000 * 60 * 60 * 38,
+    likes: 34,
+    views: 276,
+    replies: [
+      {
+        id: 'rep-3a',
+        authorName: 'Hannah Kim',
+        authorBadge: 'Staff Eng',
+        body: 'Great instinct! SQL alone IS correct for 100 users. It falls over for 100,000 fans clicking Seat A1 in the same second: 99,999 requests sit waiting on a DB connection socket holding row locks, starving the entire site. Redis SET NX EX 600 acts like a velvet-rope bouncer rejecting 99,999 losing clicks in <1ms so SQL only processes the 1 winner!',
+        createdAt: Date.now() - 1000 * 60 * 60 * 34,
+        likes: 41,
+      },
+    ],
+  },
+  {
+    id: 'post-seed-4',
+    title: 'SQL vs NoSQL cheat sheet for anyone totally new',
+    body: 'I always freeze choosing between SQL DB and NoSQL DB on the palette. Here is my dead-simple rule of thumb: pick SQL when correctness cannot mess up (bank transfers, ticket seats, user accounts). Pick NoSQL when data is huge, simple key-value or timeline appends, and does not need complex joins (chat history, logs, shopping carts).',
+    category: 'Interview Tips',
+    authorName: 'Priya Nair',
+    authorBadge: 'Mentor',
+    createdAt: Date.now() - 1000 * 60 * 60 * 52,
+    likes: 88,
+    views: 812,
+    replies: [
+      {
+        id: 'rep-4a',
+        authorName: 'Tom Becker',
+        authorBadge: 'Learner',
+        body: 'Bookmarked this! Explaining *why* I picked one over the other in Node Inspector also boosted my grading scores.',
+        createdAt: Date.now() - 1000 * 60 * 60 * 48,
+        likes: 12,
+      },
+    ],
+  },
+  {
+    id: 'post-seed-5',
+    title: 'Hit my first 100/100 on Design a Distributed Rate Limiter!',
+    body: 'Sharing what worked after 3 tries: (1) put API Gateway / Rate Limiter between Client and App Server, (2) wire Redis Cache to the gateway, (3) annotate Token Bucket + Lua Atomic Script + HTTP 429 in Node Inspector, and (4) jot Retry-After headers in the bottom Scratchpad.',
+    category: 'Show & Tell',
+    problemSlug: 'rate-limiter',
+    authorName: 'Kevin Wu',
+    authorBadge: 'Streak 7d',
+    createdAt: Date.now() - 1000 * 60 * 60 * 72,
+    likes: 27,
+    views: 205,
+    replies: [],
+  },
+];
+
 interface WorkspaceStoreState {
   workspaces: Record<string, ProblemWorkspaceState>;
   submissions: Record<string, SubmissionRecord[]>;
   latestResultBySlug: Record<string, GradingResult | null>;
+  dailyGoal: number;
+  experienceMode: ExperienceMode;
+  completedLessons: string[];
+  profile: UserProfile;
+  forumPosts: ForumPost[];
   engineStatus: EngineStatus;
   hasHydrated: boolean;
 
   setHasHydrated: (hydrated: boolean) => void;
   setEngineStatus: (status: EngineStatus) => void;
+  setDailyGoal: (goal: number) => void;
+  setExperienceMode: (mode: ExperienceMode) => void;
+  markLessonComplete: (lessonId: string) => void;
+  updateProfile: (patch: Partial<UserProfile>) => void;
+  addForumPost: (input: {
+    title: string;
+    body: string;
+    category: ForumCategory;
+    problemSlug?: string;
+  }) => ForumPost;
+  toggleLikePost: (postId: string) => void;
+  addForumReply: (postId: string, body: string) => void;
+  toggleLikeReply: (postId: string, replyId: string) => void;
 
   ensureWorkspace: (slug: string, starterTemplate: StarterTemplate) => void;
   setNodes: (slug: string, nodes: SystemFlowNode[]) => void;
@@ -208,11 +383,98 @@ export const useWorkspaceStore = create<WorkspaceStoreState>()(
       workspaces: {},
       submissions: {},
       latestResultBySlug: {},
+      dailyGoal: 1,
+      experienceMode: 'beginner',
+      completedLessons: [],
+      profile: DEFAULT_PROFILE,
+      forumPosts: SEED_FORUM_POSTS,
       engineStatus: DEFAULT_ENGINE_STATUS,
       hasHydrated: false,
 
       setHasHydrated: (hydrated) => set({ hasHydrated: hydrated }),
       setEngineStatus: (status) => set({ engineStatus: status }),
+      setDailyGoal: (goal) =>
+        set({ dailyGoal: Math.max(1, Math.min(10, Math.round(goal))) }),
+      setExperienceMode: (mode) => set({ experienceMode: mode }),
+      markLessonComplete: (lessonId) =>
+        set((state) => ({
+          completedLessons: state.completedLessons.includes(lessonId)
+            ? state.completedLessons
+            : [...state.completedLessons, lessonId],
+        })),
+      updateProfile: (patch) =>
+        set((state) => ({
+          profile: { ...state.profile, ...patch },
+        })),
+      addForumPost: (input) => {
+        const post: ForumPost = {
+          id: generateId('post'),
+          title: input.title.trim(),
+          body: input.body.trim(),
+          category: input.category,
+          problemSlug: input.problemSlug || undefined,
+          authorName: get().profile.displayName || 'System Learner',
+          authorBadge: get().experienceMode === 'beginner' ? 'Learner' : 'Builder',
+          createdAt: Date.now(),
+          likes: 1,
+          likedByMe: true,
+          views: 1,
+          replies: [],
+        };
+        set((state) => ({
+          forumPosts: [post, ...state.forumPosts],
+        }));
+        return post;
+      },
+      toggleLikePost: (postId) =>
+        set((state) => ({
+          forumPosts: state.forumPosts.map((p) => {
+            if (p.id !== postId) return p;
+            const nextLiked = !p.likedByMe;
+            return {
+              ...p,
+              likedByMe: nextLiked,
+              likes: Math.max(0, p.likes + (nextLiked ? 1 : -1)),
+            };
+          }),
+        })),
+      addForumReply: (postId, body) =>
+        set((state) => ({
+          forumPosts: state.forumPosts.map((p) => {
+            if (p.id !== postId) return p;
+            const reply: ForumReply = {
+              id: generateId('rep'),
+              authorName: state.profile.displayName || 'System Learner',
+              authorBadge: state.experienceMode === 'beginner' ? 'Learner' : 'Builder',
+              body: body.trim(),
+              createdAt: Date.now(),
+              likes: 1,
+              likedByMe: true,
+            };
+            return {
+              ...p,
+              replies: [...p.replies, reply],
+            };
+          }),
+        })),
+      toggleLikeReply: (postId, replyId) =>
+        set((state) => ({
+          forumPosts: state.forumPosts.map((p) => {
+            if (p.id !== postId) return p;
+            return {
+              ...p,
+              replies: p.replies.map((r) => {
+                if (r.id !== replyId) return r;
+                const nextLiked = !r.likedByMe;
+                return {
+                  ...r,
+                  likedByMe: nextLiked,
+                  likes: Math.max(0, r.likes + (nextLiked ? 1 : -1)),
+                };
+              }),
+            };
+          }),
+        })),
 
       ensureWorkspace: (slug, starterTemplate) => {
         const existing = get().workspaces[slug];
@@ -496,6 +758,11 @@ export const useWorkspaceStore = create<WorkspaceStoreState>()(
         workspaces: state.workspaces,
         submissions: state.submissions,
         latestResultBySlug: state.latestResultBySlug,
+        dailyGoal: state.dailyGoal,
+        experienceMode: state.experienceMode,
+        completedLessons: state.completedLessons,
+        profile: state.profile,
+        forumPosts: state.forumPosts,
       }),
       onRehydrateStorage: () => (state) => {
         state?.setHasHydrated(true);

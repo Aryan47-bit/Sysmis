@@ -117,6 +117,9 @@ export function DesignScratchpad({
       {!collapsed && (
         <div className="relative flex-1 min-h-0">
           <textarea
+            id={`scratchpad-${activeTab}`}
+            name={`scratchpad-${activeTab}`}
+            aria-label={tabMeta.label}
             value={scratchpad[activeTab]}
             onChange={(e) => onChangeField(activeTab, e.target.value)}
             placeholder={`${tabMeta.placeholder}\n\n# Notes for: ${problemTitle}`}

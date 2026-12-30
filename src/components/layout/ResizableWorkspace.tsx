@@ -34,6 +34,13 @@ import { SystemCanvas } from '@/components/canvas/SystemCanvas';
 import { DesignScratchpad } from '@/components/canvas/DesignScratchpad';
 import { EvaluationDrawer } from '@/components/grading/EvaluationDrawer';
 
+const EMPTY_SUBMISSIONS: SubmissionRecord[] = [];
+const EMPTY_SCRATCHPAD = {
+  capacityMath: '',
+  apiContracts: '',
+  dataModel: '',
+};
+
 type LeftTab = 'description' | 'visual' | 'editorial' | 'submissions';
 
 interface ResizableWorkspaceProps {
@@ -61,7 +68,8 @@ export function ResizableWorkspace({ problem }: ResizableWorkspaceProps) {
 
   const hasHydrated = useWorkspaceStore((s) => s.hasHydrated);
   const workspace = useWorkspaceStore((s) => s.workspaces[problem.slug]);
-  const problemSubmissions = useWorkspaceStore((s) => s.submissions[problem.slug] ?? []);
+  const problemSubmissions =
+    useWorkspaceStore((s) => s.submissions[problem.slug]) ?? EMPTY_SUBMISSIONS;
   const latestResult = useWorkspaceStore((s) => s.latestResultBySlug[problem.slug] ?? null);
 
   const ensureWorkspace = useWorkspaceStore((s) => s.ensureWorkspace);
@@ -93,11 +101,7 @@ export function ResizableWorkspace({ problem }: ResizableWorkspaceProps) {
 
   const nodes = workspace?.nodes ?? fallbackTemplate.nodes;
   const edges = workspace?.edges ?? fallbackTemplate.edges;
-  const scratchpad = workspace?.scratchpad ?? {
-    capacityMath: '',
-    apiContracts: '',
-    dataModel: '',
-  };
+  const scratchpad = workspace?.scratchpad ?? EMPTY_SCRATCHPAD;
 
   // Sibling problem navigation
   const currentIdx = PROBLEMS.findIndex((p) => p.slug === problem.slug);
@@ -139,18 +143,19 @@ export function ResizableWorkspace({ problem }: ResizableWorkspaceProps) {
     setDrawerOpen(true);
   };
 
+  // Compute initial display tabs cleanly (friendly labels in Beginner mode)
   const leftTabs: Array<{
     key: LeftTab;
     label: string;
     icon: React.ComponentType<{ className?: string }>;
     badge?: number;
   }> = [
-    { key: 'description', label: 'Description', icon: FileText },
-    { key: 'visual', label: 'Visual Explanation', icon: PlayCircle },
-    { key: 'editorial', label: 'Editorial', icon: BookOpen },
+    { key: 'description', label: 'Brief', icon: FileText },
+    { key: 'visual', label: 'Visual Guide', icon: PlayCircle },
+    { key: 'editorial', label: 'Solution', icon: BookOpen },
     {
       key: 'submissions',
-      label: 'Submissions',
+      label: 'History',
       icon: History,
       badge: hasHydrated ? problemSubmissions.length : 0,
     },
@@ -326,6 +331,7 @@ export function ResizableWorkspace({ problem }: ResizableWorkspaceProps) {
                       problem={problem}
                       nodes={nodes}
                       edges={edges}
+                      latestResult={displayResult}
                       isEvaluating={isEvaluating}
                       onNodesChangeAll={(next) => setNodes(problem.slug, next)}
                       onEdgesChangeAll={(next) => setEdges(problem.slug, next)}
@@ -357,6 +363,7 @@ export function ResizableWorkspace({ problem }: ResizableWorkspaceProps) {
                       problem={problem}
                       nodes={nodes}
                       edges={edges}
+                      latestResult={displayResult}
                       isEvaluating={isEvaluating}
                       onNodesChangeAll={(next) => setNodes(problem.slug, next)}
                       onEdgesChangeAll={(next) => setEdges(problem.slug, next)}

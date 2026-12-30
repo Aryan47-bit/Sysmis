@@ -29,7 +29,7 @@ export default function RootLayout({
 }>) {
   return (
     <html lang="en" className={`${inter.variable} ${jetbrainsMono.variable} dark`}>
-      <body className="min-h-screen bg-[#09090B] font-sans text-zinc-100 antialiased selection:bg-indigo-500/30 selection:text-indigo-200">
+      <body className="min-h-screen bg-[#0B0D12] font-sans text-slate-100 antialiased selection:bg-indigo-500/30 selection:text-indigo-200">
         <Navbar />
         <main>{children}</main>
       </body>

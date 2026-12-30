@@ -19,7 +19,13 @@ export type ComponentType =
 
 export type ComponentCategory = 'edge' | 'compute' | 'storage' | 'messaging';
 
-export type TrackId = 'foundations' | 'realtime-scale' | 'distributed-data';
+export type TrackId =
+  | 'foundations'
+  | 'caching-storage'
+  | 'realtime-scale'
+  | 'distributed-data'
+  | 'media-infra'
+  | 'analytics-ml';
 
 export type GradingMode = 'deterministic' | 'hybrid';
 
@@ -37,6 +43,8 @@ export interface SystemNodeData extends Record<string, unknown> {
   notes: string;
   status?: 'normal' | 'bottleneck' | 'healthy';
   latencyBadge?: string;
+  isNew?: boolean;
+  issueHint?: string; // Shown directly on canvas for orphans/anti-patterns
 }
 
 export type SystemFlowNode = Node<SystemNodeData, 'systemNode'>;

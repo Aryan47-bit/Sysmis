@@ -113,10 +113,12 @@ export function NodeInspectorModal({
         <form onSubmit={handleSave} className="space-y-4 p-5">
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
             <div>
-              <label className="mb-1 block text-[11px] font-medium text-zinc-400">
+              <label htmlFor="inspector-node-label" className="mb-1 block text-[11px] font-medium text-zinc-400">
                 Node Label
               </label>
               <input
+                id="inspector-node-label"
+                name="nodeLabel"
                 type="text"
                 value={label}
                 onChange={(e) => setLabel(e.target.value)}
@@ -125,10 +127,12 @@ export function NodeInspectorModal({
               />
             </div>
             <div>
-              <label className="mb-1 block text-[11px] font-medium text-zinc-400">
+              <label htmlFor="inspector-node-sublabel" className="mb-1 block text-[11px] font-medium text-zinc-400">
                 Role / Sublabel
               </label>
               <input
+                id="inspector-node-sublabel"
+                name="nodeSublabel"
                 type="text"
                 value={sublabel}
                 onChange={(e) => setSublabel(e.target.value)}
@@ -191,6 +195,9 @@ export function NodeInspectorModal({
 
             <div className="mt-2 flex gap-2">
               <input
+                id="inspector-custom-tag"
+                name="customTag"
+                aria-label="Add custom configuration tag"
                 type="text"
                 value={customTag}
                 onChange={(e) => setCustomTag(e.target.value)}
@@ -216,7 +223,7 @@ export function NodeInspectorModal({
 
           {/* Design Notes */}
           <div>
-            <label className="mb-1 flex items-center justify-between text-[11px] font-medium text-zinc-400">
+            <label htmlFor="inspector-design-notes" className="mb-1 flex items-center justify-between text-[11px] font-medium text-zinc-400">
               <span className="flex items-center gap-1.5">
                 <FileText className="h-3 w-3 text-emerald-400" />
                 Design Notes
@@ -226,6 +233,8 @@ export function NodeInspectorModal({
               </span>
             </label>
             <textarea
+              id="inspector-design-notes"
+              name="designNotes"
               rows={4}
               value={notes}
               onChange={(e) => setNotes(e.target.value)}
