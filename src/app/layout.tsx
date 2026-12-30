@@ -3,6 +3,7 @@ import { Inter, JetBrains_Mono } from 'next/font/google';
 import '@xyflow/react/dist/style.css';
 import './globals.css';
 import { Analytics } from '@vercel/analytics/next';
+import { SpeedInsights } from '@vercel/speed-insights/next';
 import { AuthProvider } from '@/components/providers/AuthProvider';
 import { Navbar } from '@/components/layout/Navbar';
 
@@ -57,6 +58,7 @@ export default function RootLayout({
           <main>{children}</main>
         </AuthProvider>
         <Analytics />
+        <SpeedInsights />
       </body>
     </html>
   );
